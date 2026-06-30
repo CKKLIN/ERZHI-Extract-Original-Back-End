@@ -9,6 +9,7 @@ import com.example.erzhiextractoriginalbackend.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
@@ -67,8 +68,8 @@ public class AdminController {
                         .platformKey(p.getKey())
                         .enabled(1)
                         .build();
-                platformConfigRepository.save(pc);
-                configs.add(pc);
+                PlatformConfig saved = platformConfigRepository.save(pc);
+                configs.add(saved);
             }
         }
 
@@ -90,6 +91,7 @@ public class AdminController {
      * 管理员接口，批量更新平台启用/停用状态。
      * 需要在请求头中传入 X-Openid。
      */
+    @Transactional
     @PutMapping("/api/admin/platforms")
     public ResponseEntity<ApiResponse<?>> updatePlatforms(
             @RequestHeader(value = "X-Openid", required = false) String openid,
@@ -111,6 +113,12 @@ public class AdminController {
             String key = (String) item.get("platformKey");
             Boolean enabled = (Boolean) item.get("enabled");
             if (key == null || enabled == null) continue;
+
+            // 验证 platformKey 是否合法
+            if (Platform.fromKey(key) == null) {
+                log.warn("[admin/platforms] Invalid platform key ignored: {}", key);
+                continue;
+            }
 
             Optional<PlatformConfig> opt = platformConfigRepository.findByPlatformKey(key);
             PlatformConfig pc;
