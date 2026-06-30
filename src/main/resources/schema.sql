@@ -100,3 +100,22 @@ CREATE TABLE IF NOT EXISTS `rate_limit` (
     UNIQUE KEY `uk_identifier_endpoint_window` (`identifier`, `endpoint`, `window_start`),
     INDEX `idx_window_start` (`window_start`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='API限流记录';
+
+-- 平台启停配置
+CREATE TABLE IF NOT EXISTS `platform_config` (
+    `id`           BIGINT       NOT NULL AUTO_INCREMENT,
+    `platform_key` VARCHAR(32)  NOT NULL COMMENT '平台标识: douyin/xiaohongshu/bilibili/kuaishou/youtube/weixin',
+    `enabled`      TINYINT      NOT NULL DEFAULT 1 COMMENT '0=停用, 1=启用',
+    `updated_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_platform_key` (`platform_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='平台启停配置';
+
+-- 预填充 6 个平台，默认全部启用（使用 IGNORE 避免重复插入报错）
+INSERT IGNORE INTO `platform_config` (`platform_key`, `enabled`) VALUES
+('douyin', 1),
+('xiaohongshu', 1),
+('bilibili', 1),
+('kuaishou', 1),
+('youtube', 1),
+('weixin', 1);
