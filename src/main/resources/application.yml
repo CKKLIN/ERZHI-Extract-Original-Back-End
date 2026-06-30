@@ -1,0 +1,74 @@
+# 服务器配置
+server:
+  port: ${PORT:3001}          # 服务端口，优先读取环境变量PORT，否则使用3001
+  shutdown: graceful          # 优雅停机
+
+# Spring 核心配置
+spring:
+  # 数据源配置 (MySQL)
+  datasource:
+    # 数据库连接URL
+    # 注意：端口改为 3308，数据库名改为 erzhi-extract-original
+    # 移除了易出错的 characterEncoding 参数，由驱动自动处理
+    url: jdbc:mysql://localhost:3308/erzhi-extract-original?useSSL=false&serverTimezone=UTC&useUnicode=true
+    username: ${DB_USERNAME:root}      # 数据库用户名
+    password: ${DB_PASSWORD:123456}   # 数据库密码 (请确保这是你MySQL真实的密码)
+    driver-class-name: com.mysql.cj.jdbc.Driver # JDBC驱动类
+
+    # HikariCP 连接池配置
+    hikari:
+      maximum-pool-size: 10           # 最大连接数
+      minimum-idle: 5                 # 最小空闲连接数
+      idle-timeout: 30000             # 空闲连接超时时间(毫秒)
+      max-lifetime: 1800000          # 连接最大存活时间(毫秒)
+      connection-timeout: 30000      # 连接超时时间(毫秒)
+
+  # JPA/Hibernate 配置
+  jpa:
+    hibernate:
+      ddl-auto: update                # 自动更新表结构
+    show-sql: false                   # 不在控制台打印SQL
+    properties:
+      hibernate:
+        format_sql: true              # 格式化SQL
+        dialect: org.hibernate.dialect.MySQL8Dialect # MySQL 8 方言
+
+# 自定义应用配置 (app 开头的配置)
+app:
+  # 超时时间配置
+  timeout:
+    server: 300000
+    douyin: 40000
+    xiaohongshu: 45000
+    bilibili: 45000
+    kuaishou: 40000
+    youtube: 30000
+    weixin: 30000
+    download: 120000
+    size-check: 15000
+
+  # 微信相关配置
+  weixin:
+    appid: ${WX_APPID:wx43b1f5ba1368fc32}
+    secret: ${WX_SECRET:a72412266ac1609dde93689f9714d25d}
+    # === 视频号桥接代理配置 ===
+    # Python 桥接服务地址（Windows 上运行 weixin-bridge/server.py）
+    # 留空则禁用桥接，仅使用 Playwright 模式
+    bridge-url: ${BRIDGE_URL:http://127.0.0.1:9600}
+    # 桥接等待超时（秒），超过后降级到 Playwright
+    bridge-timeout: 35
+    bridge-wait: 30
+
+  # 缓存配置
+  cache:
+    video-info-ttl: 300000
+    video-info-max-size: 100
+    search-ttl: 300000
+    search-max-size: 50
+
+  # 限流配置
+  rate-limit:
+    video-anonymous: 5
+    video-authenticated: 10
+    movie-search: 20
+    window-seconds: 60
