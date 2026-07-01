@@ -20,28 +20,41 @@ public class PlaywrightService implements DisposableBean {
     private Playwright playwright;
     private Browser browser;
 
+    private boolean available = false;
+
     @PostConstruct
     public void init() {
-        log.info("Starting Playwright browser...");
-        playwright = Playwright.create();
+        try {
+            log.info("Starting Playwright browser...");
+            playwright = Playwright.create();
 
-        List<String> args = new ArrayList<>();
-        args.add("--no-sandbox");
-        args.add("--disable-setuid-sandbox");
-        args.add("--disable-dev-shm-usage");
-        args.add("--disable-gpu");
-        args.add("--disable-blink-features=AutomationControlled");
-        args.add("--disable-web-security");
-        args.add("--disable-features=IsolateOrigins,site-per-process");
-        args.add("--disable-background-timer-throttling");
-        args.add("--disable-renderer-backgrounding");
-        args.add("--max_old_space_size=512");
+            List<String> args = new ArrayList<>();
+            args.add("--no-sandbox");
+            args.add("--disable-setuid-sandbox");
+            args.add("--disable-dev-shm-usage");
+            args.add("--disable-gpu");
+            args.add("--disable-blink-features=AutomationControlled");
+            args.add("--disable-web-security");
+            args.add("--disable-features=IsolateOrigins,site-per-process");
+            args.add("--disable-background-timer-throttling");
+            args.add("--disable-renderer-backgrounding");
+            args.add("--max_old_space_size=512");
 
-        browser = playwright.chromium().launch(new BrowserType.LaunchOptions()
-                .setHeadless(true)
-                .setArgs(args));
+            browser = playwright.chromium().launch(new BrowserType.LaunchOptions()
+                    .setHeadless(true)
+                    .setArgs(args));
 
-        log.info("Browser started");
+            available = true;
+            log.info("Browser started");
+        } catch (Exception e) {
+            log.error("Failed to start Playwright browser (GLIBC may be too old): {}", e.getMessage());
+            log.warn("Playwright-dependent features (Weixin, Movie search) will be unavailable");
+            available = false;
+        }
+    }
+
+    public boolean isAvailable() {
+        return available && browser != null;
     }
 
     public Browser getBrowser() {

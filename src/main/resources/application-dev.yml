@@ -1,0 +1,41 @@
+provide:
+  server:
+    # 测试环境端口
+    port: 3001
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 本地数据库链接
+    host: localhost
+    port: 3308
+    database: erzhi-extract-original
+    username: root
+    password: 123456
+    useSSL: false
+    max-lifetime: 30000
+    maximum-pool-size: 10
+    minimum-idle: 5
+    idle-timeout: 30000
+
+    # 远程数据库链接
+#    host: 8.138.204.87
+#    port: 3306
+#    database: erzhi-extract-original
+#    username: root
+#    password: 123456
+
+  jpa:
+    # 测试环境打印SQL，便于调试
+    show-sql: true
+
+  weixin:
+    # 微信测试号
+    appid: wx43b1f5ba1368fc32
+    secret: a72412266ac1609dde93689f9714d25d
+    bridge-url: http://127.0.0.1:9600
+
+  rate-limit:
+    # 测试环境限流（宽松，方便调试）
+    video-anonymous: 10
+    video-authenticated: 20
+    movie-search: 30
