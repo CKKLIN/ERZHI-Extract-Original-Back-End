@@ -48,7 +48,7 @@ public class PlaywrightService implements DisposableBean {
             log.info("Browser started");
         } catch (Exception e) {
             log.error("Failed to start Playwright browser (GLIBC may be too old): {}", e.getMessage());
-            log.warn("Playwright-dependent features (Weixin, Movie search) will be unavailable");
+            log.warn("Playwright-dependent features (video extraction, movie search) will be unavailable");
             available = false;
         }
     }

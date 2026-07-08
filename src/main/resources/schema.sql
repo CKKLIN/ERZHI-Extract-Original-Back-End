@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS `video_record` (
     `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `user_id` BIGINT DEFAULT NULL COMMENT '用户ID',
     `openid` VARCHAR(64) DEFAULT NULL COMMENT '用户openid',
-    `platform` VARCHAR(20) NOT NULL COMMENT '平台: douyin/xiaohongshu/bilibili/kuaishou/youtube/weixin',
+    `platform` VARCHAR(20) NOT NULL COMMENT '平台: douyin/xiaohongshu/bilibili/kuaishou/youtube',
     `source_url` VARCHAR(1000) NOT NULL COMMENT '原始输入URL',
     `normalized_url` VARCHAR(500) DEFAULT NULL COMMENT '标准化后的URL',
     `video_id` VARCHAR(128) DEFAULT NULL COMMENT '平台视频ID',
@@ -50,23 +50,6 @@ CREATE TABLE IF NOT EXISTS `video_record` (
     INDEX `idx_video_id` (`video_id`),
     INDEX `idx_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='视频提取记录';
-
--- 微信Cookie存储
-CREATE TABLE IF NOT EXISTS `weixin_cookie` (
-    `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
-    `cookie_name` VARCHAR(100) NOT NULL COMMENT 'Cookie名称',
-    `cookie_value` VARCHAR(1000) NOT NULL COMMENT 'Cookie值',
-    `domain` VARCHAR(200) DEFAULT '.qq.com' COMMENT '域名',
-    `path` VARCHAR(200) DEFAULT '/' COMMENT '路径',
-    `expires` BIGINT DEFAULT NULL COMMENT '过期时间戳',
-    `http_only` TINYINT(1) DEFAULT 0 COMMENT '是否HttpOnly',
-    `secure` TINYINT(1) DEFAULT 0 COMMENT '是否Secure',
-    `same_site` VARCHAR(20) DEFAULT NULL COMMENT 'SameSite属性',
-    `batch_id` VARCHAR(64) DEFAULT NULL COMMENT '批次ID',
-    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    INDEX `idx_cookie_name` (`cookie_name`),
-    INDEX `idx_batch_id` (`batch_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='微信视频号Cookie';
 
 -- 搜索历史
 CREATE TABLE IF NOT EXISTS `search_history` (
@@ -104,18 +87,17 @@ CREATE TABLE IF NOT EXISTS `rate_limit` (
 -- 平台启停配置
 CREATE TABLE IF NOT EXISTS `platform_config` (
     `id`           BIGINT       NOT NULL AUTO_INCREMENT,
-    `platform_key` VARCHAR(32)  NOT NULL COMMENT '平台标识: douyin/xiaohongshu/bilibili/kuaishou/youtube/weixin',
+    `platform_key` VARCHAR(32)  NOT NULL COMMENT '平台标识: douyin/xiaohongshu/bilibili/kuaishou/youtube',
     `enabled`      TINYINT      NOT NULL DEFAULT 1 COMMENT '0=停用, 1=启用',
     `updated_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_platform_key` (`platform_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='平台启停配置';
 
--- 预填充 6 个平台，默认全部启用（使用 IGNORE 避免重复插入报错）
+-- 预填充 5 个平台，默认全部启用（使用 IGNORE 避免重复插入报错）
 INSERT IGNORE INTO `platform_config` (`platform_key`, `enabled`) VALUES
 ('douyin', 1),
 ('xiaohongshu', 1),
 ('bilibili', 1),
 ('kuaishou', 1),
-('youtube', 1),
-('weixin', 1);
+('youtube', 1);

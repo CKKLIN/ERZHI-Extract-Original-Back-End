@@ -1,9 +1,7 @@
 package com.example.erzhiextractoriginalbackend.service;
 
 import com.example.erzhiextractoriginalbackend.model.entity.User;
-import com.example.erzhiextractoriginalbackend.model.entity.WeixinCookie;
 import com.example.erzhiextractoriginalbackend.repository.UserRepository;
-import com.example.erzhiextractoriginalbackend.repository.WeixinCookieRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -21,16 +19,13 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
- * WeChat Mini Program login and cookie management service.
+ * WeChat Mini Program login and profile management service.
  *
- * <p>Handles:
- * <ul>
- *   <li>jscode2session: exchange login code for openid/unionid/session_key</li>
- *   <li>Cookie management: parse, store, and retrieve WeChat Channels cookies</li>
- * </ul>
+ * <p>Handles jscode2session: exchange login code for openid/unionid/session_key.
  */
 @Service
 public class WeixinService {
@@ -48,9 +43,6 @@ public class WeixinService {
 
     @Autowired
     private UserRepository userRepository;
-
-    @Autowired
-    private WeixinCookieRepository weixinCookieRepository;
 
     public WeixinService() {
         this.httpClient = HttpClient.newBuilder()
@@ -163,71 +155,5 @@ public class WeixinService {
         userRepository.save(user);
         log.info("[weixin/update-profile] Updated profile for openid: {}...",
                 openid.substring(0, Math.min(12, openid.length())));
-    }
-
-    /**
-     * Parse and save WeChat Channels cookies.
-     *
-     * <p>Accepts a raw cookie string in the format "name1=value1; name2=value2".
-     * Each cookie is saved as a WeixinCookie entity with a shared batch ID
-     * and default domain=".qq.com", path="/".
-     *
-     * @param cookieString the raw cookie string
-     * @return map containing count of cookies saved and their names
-     */
-    @Transactional
-    public Map<String, Object> setCookie(String cookieString) {
-        if (cookieString == null || cookieString.trim().isEmpty()) {
-            throw new IllegalArgumentException("请输入有效的 Cookie");
-        }
-
-        // Parse cookie string into individual cookies
-        String[] pairs = cookieString.split(";");
-        List<Map<String, String>> parsedCookies = new ArrayList<>();
-
-        for (String pair : pairs) {
-            int idx = pair.indexOf('=');
-            if (idx == -1) continue;
-
-            String name = pair.substring(0, idx).trim();
-            String value = pair.substring(idx + 1).trim();
-
-            if (name.isEmpty() || value.isEmpty()) continue;
-
-            Map<String, String> cookie = new HashMap<>();
-            cookie.put("name", name);
-            cookie.put("value", value);
-            parsedCookies.add(cookie);
-        }
-
-        if (parsedCookies.isEmpty()) {
-            throw new IllegalArgumentException("Cookie 格式不正确");
-        }
-
-        // Generate a batch ID for this set of cookies
-        String batchId = UUID.randomUUID().toString().replace("-", "");
-
-        // Save each cookie as WeixinCookie entity
-        List<String> names = new ArrayList<>();
-        for (Map<String, String> parsed : parsedCookies) {
-            WeixinCookie cookie = WeixinCookie.builder()
-                    .cookieName(parsed.get("name"))
-                    .cookieValue(parsed.get("value"))
-                    .domain(".qq.com")
-                    .path("/")
-                    .batchId(batchId)
-                    .build();
-            weixinCookieRepository.save(cookie);
-            names.add(parsed.get("name"));
-        }
-
-        log.info("[weixin/set-cookie] Cookie saved: {} items ({})",
-                parsedCookies.size(), String.join(", ", names));
-
-        Map<String, Object> result = new HashMap<>();
-        result.put("count", parsedCookies.size());
-        result.put("names", names);
-
-        return result;
     }
 }

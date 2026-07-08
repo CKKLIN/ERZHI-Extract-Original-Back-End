@@ -2,18 +2,14 @@ package com.example.erzhiextractoriginalbackend.controller;
 
 import com.example.erzhiextractoriginalbackend.model.dto.ApiResponse;
 import com.example.erzhiextractoriginalbackend.model.dto.WeixinLoginRequest;
-import com.example.erzhiextractoriginalbackend.model.dto.WeixinSetCookieRequest;
 import com.example.erzhiextractoriginalbackend.model.dto.WeixinUpdateProfileRequest;
-import com.example.erzhiextractoriginalbackend.service.WeixinBridgeClient;
 import com.example.erzhiextractoriginalbackend.service.WeixinService;
-import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import javax.validation.Valid;
-import java.util.HashMap;
 import java.util.Map;
 
 @RestController
@@ -23,12 +19,9 @@ public class WeixinController {
     private static final Logger log = LoggerFactory.getLogger(WeixinController.class);
 
     private final WeixinService weixinService;
-    private final WeixinBridgeClient weixinBridgeClient;
 
-    public WeixinController(WeixinService weixinService,
-                            WeixinBridgeClient weixinBridgeClient) {
+    public WeixinController(WeixinService weixinService) {
         this.weixinService = weixinService;
-        this.weixinBridgeClient = weixinBridgeClient;
     }
 
     /**
@@ -78,57 +71,5 @@ public class WeixinController {
             return ResponseEntity.status(500)
                     .body(ApiResponse.fail("更新资料失败"));
         }
-    }
-
-    /**
-     * POST /api/weixin/set-cookie
-     * Parse and save WeChat Channels cookies.
-     */
-    @PostMapping("/set-cookie")
-    public ResponseEntity<ApiResponse<?>> setCookie(@Valid @RequestBody WeixinSetCookieRequest request) {
-        try {
-            String cookieString = request.getCookie();
-
-            Map<String, Object> result = weixinService.setCookie(cookieString);
-
-            log.info("[weixin/set-cookie] Cookie saved: {} items ({})",
-                    result.get("count"), String.join(", ", (java.util.List<String>) result.get("names")));
-
-            return ResponseEntity.ok(ApiResponse.ok(result));
-        } catch (IllegalArgumentException e) {
-            log.warn("[weixin/set-cookie] Invalid request: {}", e.getMessage());
-            return ResponseEntity.badRequest()
-                    .body(ApiResponse.fail(e.getMessage()));
-        } catch (Exception e) {
-            log.error("[weixin/set-cookie] Error: {}", e.getMessage());
-            return ResponseEntity.status(500)
-                    .body(ApiResponse.fail("设置 Cookie 失败"));
-        }
-    }
-
-    /**
-     * GET /api/weixin/bridge-status
-     * 查询视频号桥接代理的运行状态。
-     *
-     * <p>前端管理员页面可通过此接口判断桥接是否可用。
-     */
-    @GetMapping("/bridge-status")
-    public ResponseEntity<ApiResponse<?>> bridgeStatus() {
-        Map<String, Object> status = new HashMap<>();
-        status.put("configured", weixinBridgeClient.isConfigured());
-
-        if (weixinBridgeClient.isConfigured()) {
-            boolean healthy = weixinBridgeClient.isHealthy();
-            status.put("healthy", healthy);
-
-            if (healthy) {
-                JsonNode proxyStatus = weixinBridgeClient.getProxyStatus();
-                if (proxyStatus != null) {
-                    status.put("proxy", proxyStatus);
-                }
-            }
-        }
-
-        return ResponseEntity.ok(ApiResponse.ok(status));
     }
 }

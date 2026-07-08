@@ -57,7 +57,7 @@ public class AdminController {
 
         List<PlatformConfig> configs = platformConfigRepository.findAll();
 
-        // 确保 6 个平台都有记录（首次访问时自动初始化）
+        // 确保所有平台都有记录（首次访问时自动初始化）
         Set<String> existingKeys = configs.stream()
                 .map(PlatformConfig::getPlatformKey)
                 .collect(Collectors.toSet());

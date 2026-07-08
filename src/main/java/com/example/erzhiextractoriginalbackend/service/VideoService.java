@@ -1,11 +1,9 @@
 package com.example.erzhiextractoriginalbackend.service;
 
-import com.example.erzhiextractoriginalbackend.model.dto.DownloadLinks;
 import com.example.erzhiextractoriginalbackend.model.dto.VideoInfoResponse;
 import com.example.erzhiextractoriginalbackend.model.entity.VideoRecord;
 import com.example.erzhiextractoriginalbackend.model.enums.Platform;
 import com.example.erzhiextractoriginalbackend.repository.VideoRecordRepository;
-import com.example.erzhiextractoriginalbackend.repository.WeixinCookieRepository;
 import com.example.erzhiextractoriginalbackend.service.scraper.ScraperStrategy;
 import com.example.erzhiextractoriginalbackend.util.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -38,23 +36,11 @@ public class VideoService {
     @Autowired
     private VideoRecordRepository videoRecordRepository;
 
-    @Autowired
-    private WeixinCookieRepository weixinCookieRepository;
-
-    @Autowired
-    private WeixinBridgeClient weixinBridgeClient;
-
     @Autowired(required = false)
     private HttpServletRequest request;
 
     @Autowired
     private ObjectMapper objectMapper;
-
-    @Value("${app.weixin.bridge-wait:30}")
-    private int bridgeWaitSeconds;
-
-    @Value("${app.timeout.weixin:30000}")
-    private int timeoutWeixin;
 
     @Value("${app.timeout.douyin:40000}")
     private int timeoutDouyin;
@@ -100,15 +86,12 @@ public class VideoService {
             String biliUrl = BilibiliUrlParser.extractBilibiliUrlFromText(trimmedInput);
             String ksUrl = KuaishouUrlParser.extractKuaishouUrlFromText(trimmedInput);
             String ytUrl = YoutubeUrlParser.extractYouTubeUrlFromText(trimmedInput);
-            String wxUrl = WeixinUrlParser.extractWeixinUrlFromText(trimmedInput);
 
-            // Priority: xiaohongshu > bilibili > weixin > kuaishou > youtube > douyin
+            // Priority: xiaohongshu > bilibili > kuaishou > youtube > douyin
             if (xhsUrl != null) {
                 extractedUrl = xhsUrl;
             } else if (biliUrl != null) {
                 extractedUrl = biliUrl;
-            } else if (wxUrl != null) {
-                extractedUrl = wxUrl;
             } else if (ksUrl != null) {
                 extractedUrl = ksUrl;
             } else if (ytUrl != null) {
@@ -121,7 +104,7 @@ public class VideoService {
         // 2. Detect platform from URL
         Platform platform = PlatformUtils.detectPlatform(extractedUrl);
         if (platform == null) {
-            throw new IllegalArgumentException("不支持的平台，目前支持抖音、小红书、B站、快手、YouTube和视频号");
+            throw new IllegalArgumentException("不支持的平台，目前支持抖音、小红书、B站、快手和YouTube");
         }
 
         // 3. Normalize URL by platform
@@ -140,36 +123,25 @@ public class VideoService {
             throw new IllegalArgumentException("不支持的平台: " + platform.getName());
         }
 
-        // 6. For weixin platform: try bridge proxy first, fall back to Playwright
+        // 6. Build options & execute scraper
         VideoInfoResponse result;
+        Map<String, Object> options = new HashMap<>();
+        options.put("timeout", getTimeoutForPlatform(platform));
 
-        if (platform == Platform.WEIXIN && weixinBridgeClient.isHealthy()) {
-            result = tryBridgeThenScraper(scraper, normalizedUrl, platform, openid);
+        boolean needsBrowser = scraper.needsBrowser();
+
+        if (needsBrowser) {
+            var browser = playwrightService.getBrowser();
+            if (browser == null) {
+                throw new IllegalStateException("浏览器未就绪，请稍后重试");
+            }
+            result = scraper.scrape(browser, normalizedUrl, options);
         } else {
-            // 7. Build options & execute scraper (other platforms / no bridge)
-            Map<String, Object> options = new HashMap<>();
-            options.put("timeout", getTimeoutForPlatform(platform));
-
-            if (platform == Platform.WEIXIN) {
-                List<Map<String, String>> cookies = loadWeixinCookies();
-                options.put("cookies", cookies);
-            }
-
-            boolean needsBrowser = scraper.needsBrowser();
-
-            if (needsBrowser) {
-                var browser = playwrightService.getBrowser();
-                if (browser == null) {
-                    throw new IllegalStateException("浏览器未就绪，请稍后重试");
-                }
-                result = scraper.scrape(browser, normalizedUrl, options);
-            } else {
-                // Some scrapers (e.g. YouTube) don't need browser
-                result = scraper.scrape(null, normalizedUrl, options);
-            }
+            // Some scrapers (e.g. YouTube) don't need browser
+            result = scraper.scrape(null, normalizedUrl, options);
         }
 
-        // 8. Save to VideoRecord entity
+        // 7. Save to VideoRecord entity
         try {
             VideoRecord record = buildVideoRecord(result, normalizedUrl, platform, openid, startTime);
             videoRecordRepository.save(record);
@@ -184,48 +156,6 @@ public class VideoService {
         return result;
     }
 
-    /**
-     * 视频号平台：优先走桥接代理，失败则降级到 Playwright。
-     */
-    private VideoInfoResponse tryBridgeThenScraper(ScraperStrategy scraper, String url,
-                                                    Platform platform, String openid)
-            throws java.io.IOException {
-        // 1. 尝试桥接代理
-        log.info("[video] Trying bridge proxy for weixin: {}", url);
-        VideoInfoResponse bridgeResult = weixinBridgeClient.parse(url, bridgeWaitSeconds);
-
-        if (bridgeResult != null && hasValidDownloadLink(bridgeResult)) {
-            log.info("[video] Bridge proxy success, skipping Playwright fallback");
-            return bridgeResult;
-        }
-
-        // 2. 降级到 Playwright（获取基本信息，可能没有下载链接）
-        log.info("[video] Bridge proxy failed or returned no download link, falling back to Playwright");
-
-        Map<String, Object> options = new HashMap<>();
-        options.put("timeout", getTimeoutForPlatform(platform));
-        List<Map<String, String>> cookies = loadWeixinCookies();
-        options.put("cookies", cookies);
-
-        var browser = playwrightService.getBrowser();
-        if (browser == null) {
-            throw new IllegalStateException("浏览器未就绪，请稍后重试");
-        }
-        return scraper.scrape(browser, url, options);
-    }
-
-    /**
-     * 检查 VideoInfoResponse 是否包含有效的下载链接。
-     */
-    private boolean hasValidDownloadLink(VideoInfoResponse response) {
-        if (response == null || response.getDownloadLinks() == null) return false;
-        DownloadLinks links = response.getDownloadLinks();
-        return (links.getCombined() != null && links.getCombined().getUrl() != null
-                && !links.getCombined().getUrl().isEmpty())
-                || (links.getVideo() != null && links.getVideo().getUrl() != null
-                && !links.getVideo().getUrl().isEmpty());
-    }
-
     private String normalizeByPlatform(Platform platform, String url) {
         switch (platform) {
             case XIAOHONGSHU:
@@ -238,8 +168,6 @@ public class VideoService {
                 return KuaishouUrlParser.normalizeKuaishouUrl(url);
             case YOUTUBE:
                 return YoutubeUrlParser.normalizeYouTubeUrl(url);
-            case WEIXIN:
-                return WeixinUrlParser.normalizeWeixinUrl(url);
             default:
                 return url;
         }
@@ -270,11 +198,6 @@ public class VideoService {
                 valid = YoutubeUrlParser.isValidYouTubeUrl(url);
                 errorMsg = "请输入有效的 YouTube 视频链接";
                 break;
-            case WEIXIN:
-                // WeixinScraper does its own validation; this is just a basic check
-                valid = WeixinUrlParser.isValidWeixinUrl(url);
-                errorMsg = "请输入有效的视频号链接";
-                break;
             default:
                 valid = false;
                 errorMsg = "不支持的平台";
@@ -288,8 +211,6 @@ public class VideoService {
 
     private int getTimeoutForPlatform(Platform platform) {
         switch (platform) {
-            case WEIXIN:
-                return timeoutWeixin;
             case DOUYIN:
                 return timeoutDouyin;
             case XIAOHONGSHU:
@@ -302,46 +223,6 @@ public class VideoService {
                 return timeoutYoutube;
             default:
                 return timeoutServer;
-        }
-    }
-
-    /**
-     * Load the latest batch of Weixin cookies from the database.
-     */
-    private List<Map<String, String>> loadWeixinCookies() {
-        try {
-            List<com.example.erzhiextractoriginalbackend.model.entity.WeixinCookie> cookies =
-                    weixinCookieRepository.findAllByOrderByCreatedAtDesc();
-
-            if (cookies.isEmpty()) return Collections.emptyList();
-
-            // Group by batchId, take the latest batch
-            Map<String, List<com.example.erzhiextractoriginalbackend.model.entity.WeixinCookie>> byBatch =
-                    new LinkedHashMap<>();
-            for (var c : cookies) {
-                byBatch.computeIfAbsent(c.getBatchId(), k -> new ArrayList<>()).add(c);
-            }
-
-            String latestBatch = byBatch.keySet().iterator().next();
-            List<com.example.erzhiextractoriginalbackend.model.entity.WeixinCookie> latestCookies =
-                    byBatch.get(latestBatch);
-
-            List<Map<String, String>> result = new ArrayList<>();
-            for (var c : latestCookies) {
-                Map<String, String> cookieMap = new HashMap<>();
-                cookieMap.put("name", c.getCookieName());
-                cookieMap.put("value", c.getCookieValue());
-                cookieMap.put("domain", c.getDomain() != null ? c.getDomain() : ".qq.com");
-                cookieMap.put("path", c.getPath() != null ? c.getPath() : "/");
-                if (c.getExpires() != null) {
-                    cookieMap.put("expires", String.valueOf(c.getExpires()));
-                }
-                result.add(cookieMap);
-            }
-            return result;
-        } catch (Exception e) {
-            log.warn("[video] Failed to load Weixin cookies: {}", e.getMessage());
-            return Collections.emptyList();
         }
     }
 

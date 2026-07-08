@@ -45,16 +45,12 @@ app:
     bilibili: 45000
     kuaishou: 40000
     youtube: 30000
-    weixin: 30000
     download: 120000
     size-check: 15000
 
   weixin:
     appid: ${provide.weixin.appid}
     secret: ${provide.weixin.secret}
-    bridge-url: ${provide.weixin.bridge-url}
-    bridge-timeout: 35
-    bridge-wait: 30
 
   cache:
     video-info-ttl: 300000

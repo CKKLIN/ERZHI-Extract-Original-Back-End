@@ -32,7 +32,6 @@ provide:
     # 微信测试号
     appid: wx43b1f5ba1368fc32
     secret: a72412266ac1609dde93689f9714d25d
-    bridge-url: http://127.0.0.1:9600
 
   rate-limit:
     # 测试环境限流（宽松，方便调试）

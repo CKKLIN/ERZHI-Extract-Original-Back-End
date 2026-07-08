@@ -32,17 +32,6 @@ public class PlatformUtils {
         if (host.contains("youtube.com") || host.contains("youtu.be")) {
             return Platform.YOUTUBE;
         }
-        // Weixin (视频号)
-        // channels.weixin.qq.com / finder.video.qq.com / s.weixin.qq.com
-        // Short URLs: weixin.qq.com/sph/xxx, weixin.qq.com/s/xxx
-        if (host.contains("channels.weixin.qq.com")
-                || host.contains("finder.video.qq.com")
-                || host.contains("s.weixin.qq.com")
-                || (host.contains("weixin.qq.com") && (url.contains("sph")
-                    || url.contains("channels") || url.contains("finder")
-                    || url.contains("video")))) {
-            return Platform.WEIXIN;
-        }
         return null;
     }
 
@@ -76,10 +65,6 @@ public class PlatformUtils {
         }
         if (host.contains("youtube") || host.contains("ytimg") || host.contains("googlevideo")) {
             return "https://www.youtube.com/";
-        }
-        if (host.contains("finder.video.qq") || host.contains("sns.video.qq")
-                || host.contains("wxapp.tc.qq") || host.contains("szdownload.weixin")) {
-            return "https://channels.weixin.qq.com/";
         }
         return "https://www.douyin.com/";
     }
